@@ -15,6 +15,7 @@ Part A of our Aerial Object Detection and Counting pipeline using the **VisDrone
 ├── README.md
 ├── configs/
 │   └── visdrone.yaml              # Single source of truth for split paths & 10 class names
+├── prompts/                       # Prompts given to AI tools
 ├── reports/
 │   ├── training_settings.md       # Hyperparameters, hardware, commands, final weights SHA256
 │   ├── validation_report.md       # Overall & per-class metrics + failure-case table
@@ -169,3 +170,5 @@ See [reports/validation_report.md](reports/validation_report.md) for the full 10
 
 - **Antigravity AI Coding Assistant (Google Gemini) (Part A):** Used to help structure Python modules, debug Windows path/memory issues during training, extract validation metrics, inspect failure-case images, and draft documentation.
 - **Claude (Anthropic) (Part B):** Used to scaffold `src/detect_video.py` and `src/check_csv.py`, plan the CSV format, and help merge the two parts.
+
+Prompts are saved in `prompts/`.
