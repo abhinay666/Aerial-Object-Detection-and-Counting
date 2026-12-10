@@ -1,0 +1,19 @@
+# Datasets and local data
+data/
+Datasets/
+
+# Model weights and training runs
+weights/
+runs/
+*.pt
+
+# Generated visual previews
+reports/sanity_check/
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.DS_Store
