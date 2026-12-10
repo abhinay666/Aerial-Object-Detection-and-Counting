@@ -3,7 +3,7 @@
 Part A of our Aerial Object Detection and Counting pipeline using the **VisDrone2019-DET** dataset and **Ultralytics YOLO11**.
 
 - **Part A (this repository's current implementation):** Dataset conversion (`src/convert_visdrone.py`), canonical class configuration (`configs/visdrone.yaml`), resumable fine-tuning (`src/train.py`), validation & failure analysis (`src/evaluate.py`), and reports (`reports/`).
-- **Part B (teammate — `src/detect_video.py`):** OpenCV video detection and per-frame CSV object counting, sharing the exact same class list (`configs/visdrone.yaml`) and model checkpoint (`weights/visdrone_yolo11s_best.pt`).
+- **Part B (this repository's current implementation):** OpenCV video detection (`src/detect_video.py`), per-frame CSV object counting, and a CSV consistency checker (`src/check_csv.py`). Part B reads class names from the loaded model, which are the same 10 VisDrone classes defined in `configs/visdrone.yaml`, and uses the same checkpoint as validation (`weights/visdrone_yolo11s_best.pt`).
 
 ---
 
@@ -15,12 +15,15 @@ Part A of our Aerial Object Detection and Counting pipeline using the **VisDrone
 ├── README.md
 ├── configs/
 │   └── visdrone.yaml              # Single source of truth for split paths & 10 class names
-├── prompts/                       # Optional prompt logs
+├── prompts/                       # Prompts given to AI tools
 ├── reports/
 │   ├── training_settings.md       # Hyperparameters, hardware, commands, final weights SHA256
 │   ├── validation_report.md       # Overall & per-class metrics + failure-case table
 │   └── failures/                  # Top 5 side-by-side Ground Truth vs Prediction images
+├── outputs/                       # Annotated video + counts CSV (not committed)
 └── src/
+    ├── detect_video.py            # Part B: video detection, boxes, per-frame CSV counts
+    ├── check_csv.py               # Part B: verifies CSV rows vs video frames and totals
     ├── convert_visdrone.py        # VisDrone2019-DET -> YOLO converter + visual sanity check
     ├── train.py                   # Resumable YOLO fine-tuning + SHA256 weight export
     └── evaluate.py                # Validation metrics + top-5 failure image generator
@@ -94,6 +97,41 @@ Full hyperparameters and hardware details are recorded in [reports/training_sett
 
 ---
 
+## Video Demo and Counting (Part B)
+
+Put the shared weights at `weights/visdrone_yolo11s_best.pt` and a drone video at `data/demo.mp4` (neither is committed).
+
+Verify you have the exact shared weights (hash must match the SHA256 above):
+```powershell
+python -c "import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" weights/visdrone_yolo11s_best.pt
+```
+
+Run the demo (same weights, `imgsz=960` as validation):
+```powershell
+python src/detect_video.py --weights weights/visdrone_yolo11s_best.pt --source data/demo.mp4 --output-video outputs/annotated.mp4 --output-csv outputs/counts.csv --imgsz 960 --conf 0.25
+python src/check_csv.py --video outputs/annotated.mp4 --csv outputs/counts.csv
+```
+
+Arguments: `--weights`, `--source`, `--output-video`, `--output-csv`, `--conf` (default `0.25`), `--imgsz` (default `960`), `--device` (optional).
+
+### CSV format (`outputs/counts.csv`)
+- One row per frame, **0-based** frame number. Frames with no detections are written as all zeros.
+- Columns: `frame`, one column per class in class-id order (`pedestrian` ... `motor`), `total`.
+- Boxes, labels, the on-screen `Total: N` overlay, and the CSV counts all come from the **same filtered detections list** for each frame, so they cannot disagree.
+- `src/check_csv.py` checks that rows equal video frames, frame numbers have no gaps, and class counts sum to `total`.
+
+### Part B design decisions
+1. **One detections list per frame:** drawing and counting both read the same list (confidence-filtered), so the video and CSV are consistent by construction.
+2. **fps and frame size are read from the input video** so the output video matches the source.
+3. **Class names come from the loaded model** (not hard-coded), so the CSV columns always match the weights in use.
+4. **`imgsz=960` and `conf=0.25`** match the settings used for training and for the failure-case analysis. TODO (Person B): add what you observed when trying `imgsz` 640/960/1280 and `conf` 0.15/0.25/0.4, and rough speed on your machine.
+5. **Per-frame detection only** (no tracking), as the task specifies, so a stationary object is counted again in every frame.
+
+### Demo video
+TODO (Person B): source and license of `data/demo.mp4`.
+
+---
+
 ## Evaluation & Failure Analysis
 
 Run validation on the `val` split (`548` images) and export the top-5 worst failure cases (`reports/failures/`):
@@ -130,4 +168,7 @@ See [reports/validation_report.md](reports/validation_report.md) for the full 10
 
 ## AI Tools Used
 
-- **Antigravity AI Coding Assistant (Google Gemini):** Used to help structure Python modules, debug Windows path/memory issues during training, extract validation metrics, inspect failure-case images, and draft documentation.
+- **Antigravity AI Coding Assistant (Google Gemini) (Part A):** Used to help structure Python modules, debug Windows path/memory issues during training, extract validation metrics, inspect failure-case images, and draft documentation.
+- **Claude (Anthropic) (Part B):** Used to scaffold `src/detect_video.py` and `src/check_csv.py`, plan the CSV format, and help merge the two parts.
+
+Prompts are saved in `prompts/`.

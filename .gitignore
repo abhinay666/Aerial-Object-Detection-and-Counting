@@ -17,3 +17,10 @@ __pycache__/
 .venv/
 venv/
 .DS_Store
+
+# Demo videos and generated outputs (Part B)
+outputs/*
+!outputs/.gitkeep
+*.mp4
+*.avi
+*.mov

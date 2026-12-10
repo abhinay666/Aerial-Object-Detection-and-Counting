@@ -1,0 +1,26 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Run detect_video (demo)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/src/detect_video.py",
+      "args": [
+        "--weights", "weights/visdrone_yolo11s_best.pt",
+        "--source", "data/demo.mp4",
+        "--output-video", "outputs/annotated.mp4",
+        "--output-csv", "outputs/counts.csv"
+      ],
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Run check_csv",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/src/check_csv.py",
+      "args": ["--video", "outputs/annotated.mp4", "--csv", "outputs/counts.csv"],
+      "console": "integratedTerminal"
+    }
+  ]
+}
