@@ -128,8 +128,8 @@ Arguments: `--weights`, `--source`, `--output-video`, `--output-csv`, `--conf` (
 5. **Per-frame detection only** (no tracking), as the task specifies, so a stationary object is counted again in every frame.
 
 ### Demo video
-Demo video: "Crossroads Traffic Aerial View - Static Drone | Free Stock Video - No Copyright" by 
-Urban Hush, https://youtu.be/Mp6klx9oeZs. License:Standard YouTube License. The video is used locally for demonstration only and is not committed to this repository.
+Demo video: "Crossroads Traffic Aerial View - Static Drone" by 
+Urban Hush, https://youtu.be/Mp6klx9oeZs. License: Standard YouTube License: Free Stock Video - No Copyright. The video is used locally for demonstration only and is not committed to this repository.
 ---
 
 ## Evaluation & Failure Analysis

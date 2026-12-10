@@ -10,7 +10,7 @@ so the video and the CSV can never disagree.
 
 Example:
     python src/detect_video.py \
-        --weights weights/yolov8s.pt \
+        --weights weights/visdrone_yolo11s_best.pt \
         --source data/demo.mp4 \
         --output-video outputs/annotated.mp4 \
         --output-csv outputs/counts.csv
