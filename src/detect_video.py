@@ -35,6 +35,8 @@ def parse_args():
     p.add_argument("--imgsz", type=int, default=960,
                    help="Inference image size. Larger helps with tiny drone objects")
     p.add_argument("--device", default=None, help="e.g. 'cpu', '0'. Default: auto")
+    p.add_argument("--max-frames", type=int, default=None,
+               help="Stop after this many frames (for quick tests)")
     return p.parse_args()
 
 
@@ -127,7 +129,8 @@ def main():
             ok, frame = cap.read()
             if not ok:
                 break
-
+            if args.max_frames is not None and frame_idx >= args.max_frames:
+                break
             detections = run_detection(model, frame, args.conf, args.imgsz, args.device)
             draw_detections(frame, detections, class_names)
             per_class, total = count_detections(detections, len(class_names))

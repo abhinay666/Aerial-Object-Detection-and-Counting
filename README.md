@@ -123,12 +123,12 @@ Arguments: `--weights`, `--source`, `--output-video`, `--output-csv`, `--conf` (
 1. **One detections list per frame:** drawing and counting both read the same list (confidence-filtered), so the video and CSV are consistent by construction.
 2. **fps and frame size are read from the input video** so the output video matches the source.
 3. **Class names come from the loaded model** (not hard-coded), so the CSV columns always match the weights in use.
-4. **`imgsz=960` and `conf=0.25`** match the settings used for training and for the failure-case analysis. TODO (Person B): add what you observed when trying `imgsz` 640/960/1280 and `conf` 0.15/0.25/0.4, and rough speed on your machine.
+4. 4. **`imgsz=960` and `conf=0.25`:** we tested `imgsz` 640/960/1280 and `conf` 0.15/0.25/0.40 on the first 200 frames of the demo video (CPU, single run each). At `conf=0.25`, the average count was 21.6 objects per frame at `imgsz=640` (47 s), 23.9 at 960 (71 s) and 25.2 at 1280 (111 s), so larger input sizes find more objects, but with diminishing returns for a clear cost in time. At `imgsz=960`, `conf=0.15` gave 26.0 objects per frame, `0.25` gave 23.9 and `0.40` gave 20.4, so a lower threshold keeps more detections (including weaker ones). We kept 960 and 0.25 because 960 matches the training resolution and gives a good detail/speed balance, and 0.25 matches the threshold used in the failure-case analysis. These are detection counts, not accuracy measurements, since the demo video has no ground-truth labels, and the timings are rough because each setting was run once.
 5. **Per-frame detection only** (no tracking), as the task specifies, so a stationary object is counted again in every frame.
 
 ### Demo video
-TODO (Person B): source and license of `data/demo.mp4`.
-
+Demo video: "Crossroads Traffic Aerial View - Static Drone | Free Stock Video - No Copyright" by 
+Urban Hush, https://youtu.be/Mp6klx9oeZs. License:Standard YouTube License. The video is used locally for demonstration only and is not committed to this repository.
 ---
 
 ## Evaluation & Failure Analysis

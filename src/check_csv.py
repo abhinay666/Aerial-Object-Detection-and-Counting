@@ -36,6 +36,8 @@ def main():
 
     with open(args.csv, newline="") as f:
         rows = list(csv.DictReader(f))
+    if not rows:
+        sys.exit("FAILED: CSV has no data rows")
 
     problems = []
     video_frames = count_video_frames(args.video)
