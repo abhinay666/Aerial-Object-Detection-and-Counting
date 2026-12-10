@@ -1,1 +1,133 @@
-# Aerial-Object-Detection-and-Counting
+# Aerial Object Detection and Counting (VisDrone2019-DET + YOLO11)
+
+Part A of our Aerial Object Detection and Counting pipeline using the **VisDrone2019-DET** dataset and **Ultralytics YOLO11**.
+
+- **Part A (this repository's current implementation):** Dataset conversion (`src/convert_visdrone.py`), canonical class configuration (`configs/visdrone.yaml`), resumable fine-tuning (`src/train.py`), validation & failure analysis (`src/evaluate.py`), and reports (`reports/`).
+- **Part B (teammate — `src/detect_video.py`):** OpenCV video detection and per-frame CSV object counting, sharing the exact same class list (`configs/visdrone.yaml`) and model checkpoint (`weights/visdrone_yolo11s_best.pt`).
+
+---
+
+## Repository Layout
+
+```text
+├── .gitignore
+├── requirements.txt
+├── README.md
+├── configs/
+│   └── visdrone.yaml              # Single source of truth for split paths & 10 class names
+├── prompts/                       # Optional prompt logs
+├── reports/
+│   ├── training_settings.md       # Hyperparameters, hardware, commands, final weights SHA256
+│   ├── validation_report.md       # Overall & per-class metrics + failure-case table
+│   └── failures/                  # Top 5 side-by-side Ground Truth vs Prediction images
+└── src/
+    ├── convert_visdrone.py        # VisDrone2019-DET -> YOLO converter + visual sanity check
+    ├── train.py                   # Resumable YOLO fine-tuning + SHA256 weight export
+    └── evaluate.py                # Validation metrics + top-5 failure image generator
+```
+
+> **Note:** Datasets (`Datasets/`, `data/`), model weights (`weights/`, `*.pt`), and training logs (`runs/`) are excluded via `.gitignore` and must never be committed.
+
+---
+
+## Setup (From a Clean Clone)
+
+```powershell
+git clone https://github.com/abhinay666/Aerial-Object-Detection-and-Counting.git
+cd Aerial-Object-Detection-and-Counting
+
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+If running on an NVIDIA GPU on Windows, ensure CUDA-enabled `torch` and `torchvision` are installed (verified on `Python 3.10.11`, `torch 2.11.0+cu128`, `ultralytics 8.4.56`, RTX 5060 Laptop GPU 8 GB VRAM).
+
+---
+
+## Dataset Fetch & Conversion
+
+### 1. Download VisDrone2019-DET
+Before downloading, review the dataset terms on the official VisDrone GitHub repository: https://github.com/VisDrone/VisDrone-Dataset.
+
+Download the three splits and place them under `Datasets/` (not committed to git):
+- `Datasets/VisDrone2019-DET-train/` (`6,471` images)
+- `Datasets/VisDrone2019-DET-val/` (`548` images)
+- `Datasets/VisDrone2019-DET-test-dev/` (`1,610` images)
+
+Each split folder should contain `images/` and `annotations/` (`src/convert_visdrone.py` automatically handles both direct and nested unzip layouts).
+
+### 2. Convert Annotations to YOLO Format
+```powershell
+python src/convert_visdrone.py --src Datasets --dst data/visdrone_yolo
+```
+
+- Reads actual image width/height per image with Pillow (no assumed resolution).
+- Converts top-left `(x, y, w, h)` to normalized center `(cx, cy, w, h)` clamped to `[0, 1]`.
+- Keeps categories `1–10` mapped to YOLO IDs `0–9` (`pedestrian`, `people`, `bicycle`, `car`, `van`, `truck`, `tricycle`, `awning-tricycle`, `bus`, `motor`).
+- Writes empty `.txt` label files when an image has zero valid boxes, and saves 5 visual sanity-check previews to `reports/sanity_check/`.
+
+Observed conversion totals:
+- `train`: `6,471` images, `343,204` boxes kept, `10,346` skipped
+- `val`: `548` images, `38,759` boxes kept, `1,410` skipped
+- `test-dev`: `1,610` images, `75,102` boxes kept, `2,445` skipped
+
+---
+
+## Training
+
+Fine-tune `yolo11s.pt` on VisDrone:
+```powershell
+python src/train.py --model yolo11s.pt --epochs 50 --imgsz 960 --batch 4 --seed 42
+```
+
+If training is interrupted, resume from the latest epoch checkpoint (`last.pt`):
+```powershell
+python src/train.py --resume
+```
+
+### Shared Weights Artifact (Used for Validation & Person B's Demo)
+- **Weights path:** `weights/visdrone_yolo11s_best.pt`
+- **SHA256:** `2da17f8c059089fc5d5077cc57a61212e01d85fc338db77e220812a1a3333b91`
+
+Full hyperparameters and hardware details are recorded in [reports/training_settings.md](reports/training_settings.md).
+
+---
+
+## Evaluation & Failure Analysis
+
+Run validation on the `val` split (`548` images) and export the top-5 worst failure cases (`reports/failures/`):
+```powershell
+python src/evaluate.py --weights weights/visdrone_yolo11s_best.pt --data configs/visdrone.yaml
+```
+
+### Validation Summary (`imgsz=960`, `conf=0.001`, `iou=0.60`)
+- **Precision:** `0.5851`
+- **Recall:** `0.4837`
+- **mAP@50:** `0.4870`
+- **mAP@50-95:** `0.2931`
+
+See [reports/validation_report.md](reports/validation_report.md) for the full 10-class table and visually verified causes for all 5 failure cases in `reports/failures/`.
+
+---
+
+## Design Decisions
+
+1. **Image resolution (`imgsz=960`):** VisDrone aerial frames contain dense clusters of tiny objects (`pedestrian`, `bicycle`, `motor`). Training at `960` gives 2.25× more pixels than `640` so small objects preserve discriminative features, while still fitting cleanly within 8 GB VRAM (unlike `1280`, which forces tiny batches and slows training).
+2. **Model & memory settings (`yolo11s.pt`, `batch=4`, `workers=2`):** YOLO11s (`~9.4M` parameters, `21.3` GFLOPs) balances small-object accuracy with fast inference on a laptop RTX 5060 (8 GB VRAM). Using `batch=4` and `workers=2` prevents Windows multiprocessing RAM exhaustion on a 15.5 GB RAM machine while Ultralytics automatically accumulates gradients to nominal batch size `64`.
+3. **Ignored-region handling (`category=0`, `score=0`, `category=11`):** VisDrone `category=0` marks dense or ambiguous ignored regions, `score=0` marks ignored DET boxes, and `category=11` is `"others"`. Dropping them produces clean 10-class training labels (`0–9`), with the documented trade-off (visible in `reports/failures/`) that valid predictions inside unannotated ignored clusters count as false positives during standard YOLO evaluation.
+
+---
+
+## Licenses (Verify Official Sources)
+
+- **VisDrone2019-DET Dataset:** Distributed for **academic and research use** (non-commercial).
+- **Ultralytics YOLO:** Released under **AGPL-3.0** (commercial use without open-sourcing requires a separate Ultralytics commercial license).
+
+> **Important:** Please verify the exact, current license terms directly on the official [VisDrone Dataset repository](https://github.com/VisDrone/VisDrone-Dataset) and [Ultralytics repository](https://github.com/ultralytics/ultralytics) rather than relying on this summary.
+
+---
+
+## AI Tools Used
+
+- **Antigravity AI Coding Assistant (Google Gemini):** Used to help structure Python modules, debug Windows path/memory issues during training, extract validation metrics, inspect failure-case images, and draft documentation.

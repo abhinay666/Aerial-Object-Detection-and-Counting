@@ -1,9 +1,10 @@
 """Fine-tune Ultralytics YOLO on VisDrone2019-DET with resumable checkpoints.
 
-Recommended defaults for an 8 GB VRAM GPU (e.g. RTX 5060 Laptop GPU):
+Recommended defaults for an 8 GB VRAM / 16 GB RAM laptop GPU (e.g. RTX 5060 Laptop):
     - model: yolo11s.pt (good accuracy/speed tradeoff for small aerial objects)
     - imgsz: 960 (higher resolution than 640 so tiny pedestrians/motors stay visible)
-    - batch: 8 (fits comfortably in 8 GB VRAM at imgsz=960 with AMP enabled)
+    - batch: 4 (safe peak VRAM/RAM; Ultralytics auto-accumulates gradients to nbs=64)
+    - workers: 2 (prevents Windows multiprocessing RAM/pagefile exhaustion)
 """
 
 import argparse
@@ -24,9 +25,9 @@ def parse_args():
     parser.add_argument("--model", type=str, default="yolo11s.pt")
     parser.add_argument("--epochs", type=int, default=50)
     parser.add_argument("--imgsz", type=int, default=960)
-    parser.add_argument("--batch", type=int, default=8)
+    parser.add_argument("--batch", type=int, default=4)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--workers", type=int, default=2)
     parser.add_argument("--patience", type=int, default=15)
     parser.add_argument("--project", type=str, default="runs/detect")
     parser.add_argument("--name", type=str, default="visdrone_yolo11s")
@@ -88,7 +89,7 @@ def write_training_settings(settings_path, args, weights_path=None, sha256_hash=
 ## Hardware & Rationale
 - **Device:** {get_device_summary()}
 - **Model choice (`{args.model}`):** YOLO11s balances small-object accuracy and 8 GB VRAM efficiency (~9.4M parameters).
-- **Image size (`imgsz={args.imgsz}`):** VisDrone has many tiny pedestrians, bicycles, and motorcycles. Increasing from the default `640` to `960` gives 2.25x more pixels so small targets keep distinct features while still fitting `batch={args.batch}` in 8 GB VRAM.
+- **Image size (`imgsz={args.imgsz}`):** VisDrone has many tiny pedestrians, bicycles, and motorcycles. Increasing from the default `640` to `960` gives 2.25x more pixels so small targets keep distinct features while `batch={args.batch}` and `workers={args.workers}` stay safely within 8 GB VRAM / 16 GB system RAM.
 
 ## Hyperparameters
 | Setting | Value |
@@ -137,6 +138,9 @@ def resolve_resume_checkpoint(args):
 
 def train_model(args):
     """Run fresh YOLO fine-tuning or resume from last.pt, returning the run folder."""
+    # Resolve project to an absolute path so Ultralytics does not nest runs/detect/runs/detect.
+    project_dir = str(Path(args.project).resolve())
+
     if args.resume:
         ckpt_path = resolve_resume_checkpoint(args)
         print(f"Resuming training from {ckpt_path}...")
@@ -153,7 +157,7 @@ def train_model(args):
             seed=args.seed,
             workers=args.workers,
             patience=args.patience,
-            project=args.project,
+            project=project_dir,
             name=args.name,
             exist_ok=True,
         )
